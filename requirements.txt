@@ -1,0 +1,10 @@
+pandas==3.0.5
+numpy==2.5.3
+scikit-learn==1.9.1
+joblib==1.6.0
+langdetect==1.0.9
+oda_reader==1.15.0
+pyarrow==26.0.1
+pytest==9.1.1
+# optional, only for `python src/train.py --model embed`:
+# sentence-transformers==6.3.0

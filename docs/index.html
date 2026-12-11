@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Which level of education does this aid project fund?</title>
+<meta name="description" content="Classifying OECD aid project descriptions by education level with machine learning, compared with keyword rules.">
+<style>
+  :root {
+    color-scheme: light;
+    --surface-1: #ffffff;
+    --surface-2: #f6f6f4;
+    --border: #e2e2de;
+    --text-primary: #191919;
+    --text-secondary: #5f5f5f;
+    --accent: #1757ac;
+    --series-1: #257de0;
+    --series-2: #f47230;
+    --grid: #ececec;
+    --seq-0: #f3f8fe; --seq-1: #cce3fd; --seq-2: #9dc8f7; --seq-3: #6aabf1;
+    --seq-4: #338ced; --seq-5: #2370cd; --seq-6: #1757ac; --seq-7: #0e3d7e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+      color-scheme: dark;
+      --surface-1: #191919; --surface-2: #222222; --border: #3a3a3a;
+      --text-primary: #efefef; --text-secondary: #a3a3a3; --accent: #84b9f3;
+      --series-1: #338ced; --series-2: #e76624; --grid: #2e2e2e;
+      --seq-0: #222831; --seq-1: #1c3350; --seq-2: #18447a; --seq-3: #1a56a0;
+      --seq-4: #2370cd; --seq-5: #338ced; --seq-6: #6aabf1; --seq-7: #9dc8f7;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--surface-1); color: var(--text-primary);
+    font: 17px/1.6 "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  }
+  main { max-width: 760px; margin: 0 auto; padding: 48px 22px 80px; }
+  h1, h2, h3, .sans, table, .tile, .chart, figcaption, nav, .meta, button, .legend, .pill {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  h1 { font-size: 2.05rem; line-height: 1.2; margin: 0 0 12px; letter-spacing: -0.01em; }
+  h2 { font-size: 1.3rem; margin: 52px 0 10px; padding-top: 14px; border-top: 1px solid var(--border); }
+  h3 { font-size: 1.02rem; margin: 26px 0 6px; }
+  p, li { max-width: 68ch; }
+  a { color: var(--accent); }
+  .meta { color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 26px; }
+  .lede { font-size: 1.12rem; }
+  nav { font-size: 0.85rem; margin: 22px 0 6px; display: flex; flex-wrap: wrap; gap: 6px 14px; }
+  nav a { text-decoration: none; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin: 26px 0 8px; }
+  .tile { background: var(--surface-2); border-radius: 10px; padding: 14px 16px; }
+  .tile .num { font-size: 1.85rem; font-weight: 650; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .tile .lab { font-size: 0.84rem; color: var(--text-secondary); margin-top: 4px; line-height: 1.35; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.86rem; margin: 12px 0 6px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { font-weight: 600; color: var(--text-secondary); font-size: 0.8rem; }
+  td.n, th.n { text-align: right; }
+  tr.hl td { font-weight: 600; }
+  .scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .scroll table { min-width: 520px; }
+  figure { margin: 22px 0; }
+  figcaption { font-size: 0.82rem; color: var(--text-secondary); margin-top: 6px; line-height: 1.45; }
+  .chart { position: relative; }
+  .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .chart text { fill: var(--text-secondary); font-size: 12px; }
+  .chart .lbl { fill: var(--text-primary); }
+  .legend { display: flex; gap: 16px; font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 6px; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: var(--c); }
+  .tip { position: absolute; pointer-events: none; background: var(--surface-1); color: var(--text-primary);
+         border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 0.8rem; line-height: 1.4;
+         box-shadow: 0 4px 14px rgba(0,0,0,0.12); opacity: 0; transition: opacity .12s; white-space: nowrap; z-index: 5; }
+  details { margin: 6px 0 0; font-size: 0.86rem; }
+  summary { cursor: pointer; color: var(--accent); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  code { font: 0.85em ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
+  pre { background: var(--surface-2); padding: 12px 14px; border-radius: 8px; overflow-x: auto; font-size: 0.8rem; line-height: 1.5; }
+  .quote { font-size: 0.86rem; }
+  .pill { display: inline-block; font-size: 0.74rem; padding: 1px 7px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); white-space: nowrap; }
+  .words { font-size: 0.86rem; }
+  .callout { background: var(--surface-2); border-left: 3px solid var(--accent); padding: 12px 16px; border-radius: 4px; margin: 18px 0; }
+  .callout p { margin: 0.3em 0; }
+  footer { margin-top: 60px; font-size: 0.82rem; color: var(--text-secondary); }
+  @media (max-width: 560px) { body { font-size: 16px; } h1 { font-size: 1.6rem; } }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <h1>Which level of education does this aid project fund?</h1>
+  <p class="meta">Julie (Zhuoyan) Tai · MIT 15.561, Fall 2026 · HW 4: AI-Assisted Machine Learning Project ·
+    <a id="repo-link" href="#">Code on GitHub</a></p>
+  <p class="lede">Donors describe every education aid project in a few lines of text and tag it with an OECD sector code.
+    I trained a text classifier that reads the description and predicts the education level, then tested it on
+    aid projects from a year it had never seen. It beats hand-written keyword rules by a wide margin. It is also
+    honest about when it is unsure, so it can be used to label the easy cases and send the rest to a person.</p>
+</header>
+
+<div class="tiles">
+  <div class="tile"><div class="num" data-k="f1_a">–</div><div class="lab">macro-F1 of the model on 2024 projects (keyword rules: <b data-k="f1_rules">–</b>)</div></div>
+  <div class="tile"><div class="num" data-k="gain">–</div><div class="lab">gain over keyword rules, 95% CI <span data-k="gain_ci">–</span></div></div>
+  <div class="tile"><div class="num" data-k="cov_share">–</div><div class="lab">of projects labeled automatically at <span data-k="cov_acc">–</span> accuracy (confidence ≥ 0.6)</div></div>
+</div>
+
+<nav>
+  <a href="#problem">Problem</a><a href="#why-ml">Why ML</a><a href="#data">Data</a><a href="#models">Models</a>
+  <a href="#evaluation">Evaluation</a><a href="#results">Results</a><a href="#failures">Where it fails</a>
+  <a href="#errors">Error handling</a><a href="#limits">Limitations</a><a href="#reproduce">Reproduce</a>
+</nav>
+
+<h2 id="problem">1. The problem</h2>
+<p>Organisations that track education aid, such as UNESCO's Global Education Monitoring Report or a donor's statistics office,
+  need to know which level of education each project supports. For example: is it early childhood, primary, secondary and vocational,
+  or universities and scholarships? The main source is the OECD Creditor Reporting System (CRS). There, each donor codes its own
+  projects into one of four education sectors:</p>
+<table>
+  <thead><tr><th>Code</th><th>Sector</th><th>Typical content</th></tr></thead>
+  <tbody>
+    <tr><td>111</td><td>Education, level unspecified</td><td>education policy, ministries, teacher training, school buildings</td></tr>
+    <tr><td>112</td><td>Basic education</td><td>primary, early childhood, lower secondary, literacy, school feeding</td></tr>
+    <tr><td>113</td><td>Secondary education</td><td>upper secondary, vocational training (TVET)</td></tr>
+    <tr><td>114</td><td>Post-secondary education</td><td>universities, scholarships, advanced technical training</td></tr>
+  </tbody>
+</table>
+<p>Two things make this hard in practice. Donors code their own projects, so the same kind of project can land in different sectors depending on who reports it.
+  And aid from sources outside the CRS (foundations, IATI records, new donors) often comes with a description but no sector code at all.</p>
+<p><b>What the tool does.</b> <i>Input:</i> a project's title and description, in any of the main donor languages.
+  <i>Output:</i> one of the four education levels, a confidence score, and a status
+  (<span class="pill">ok</span>, <span class="pill">needs_review</span> or <span class="pill">insufficient_text</span>).
+  It is meant for two uses: tagging projects that have no code, and flagging projects whose description disagrees with their reported code so an analyst can check them.</p>
+
+<h2 id="why-ml">2. Why machine learning?</h2>
+<p>The task can be done without AI, and that is the comparison I make. An analyst can read each description, or write keyword rules
+  ("university" → post-secondary, "primary school" → basic). Reading by hand does not scale to tens of thousands of projects a year.
+  Keyword rules are fast but brittle:</p>
+<ul>
+  <li>Descriptions are written in many languages (about a third of them are not in English), with donor-specific jargon and abbreviations.</li>
+  <li>Many projects signal their level indirectly ("foundational learning", "youth employability", "AEFE secondaire").
+    A person would never think to write all of these as rules.</li>
+  <li>The rules cannot say how sure they are, so every label needs the same amount of checking.</li>
+</ul>
+<p>A supervised text classifier learns these patterns from the <span data-k="train_n">–</span> descriptions that donors have already coded.
+  It also gives a probability, which lets us decide which predictions to trust. This is a standard supervised classification problem
+  with plenty of labeled examples, which is where machine learning is a good fit.</p>
+
+<h2 id="data">3. Data</h2>
+<p><b>Source.</b> OECD Creditor Reporting System, project-level data for <span data-k="years">–</span>, from the
+  official yearly bulk files (<a href="https://data-explorer.oecd.org/">OECD Data Explorer</a>, dataset
+  "CRS: Creditor Reporting System (flows)"). I downloaded them with the
+  <a href="https://docs.one.org/tools/oda-reader/">oda_reader</a> Python package and kept rows whose sector is 111–114:
+  <span data-k="n_raw">–</span> rows. <b>Labels</b> are the donors' own sector codes.</p>
+<p><b>Cleaning.</b></p>
+<ol>
+  <li>Join title, short description and long description into one text, dropping fields that repeat each other.</li>
+  <li><b>Remove duplicates.</b> Donors repeat the same description across years and payments. The raw rows contain only about a third as many unique
+    texts. If copies of a text sit in both the training and test data, the model only needs to memorise them, and scores look better than they are.
+    I keep one copy of each text, label it with its most common code, and drop exact ties (<span data-k="ties">–</span> texts).</li>
+  <li>Drop texts with fewer than three words.</li>
+</ol>
+<p><b>Split by time.</b> The model is trained and tuned on 2019–2023 and tested once on <b>2024</b>, the way it would be used in practice
+  (train on past years, label the new year). I removed 2024 texts that also appear in earlier years.
+  I also mark the "new projects": 2024 texts whose donor and title combination never appears in training. They are the hardest
+  and most realistic test.</p>
+<table id="data-table"></table>
+<p class="sans" style="font-size:.82rem;color:var(--text-secondary)">Language shares were detected automatically with <code>langdetect</code>.</p>
+
+<h2 id="models">4. Methods compared</h2>
+<table>
+  <thead><tr><th>Method</th><th>How it works</th><th>Strengths</th><th>Weaknesses</th></tr></thead>
+  <tbody>
+    <tr><td>Majority class</td><td>Always predicts the most common sector</td><td>Floor for comparison</td><td>Useless in practice</td></tr>
+    <tr><td><b>Keyword rules</b> (non-AI)</td><td>Hand-written English/French/Spanish/German keywords for each level; most hits wins; no hit → "level unspecified"</td><td>Transparent, no training data needed</td><td>Misses anything not on the list; no confidence score</td></tr>
+    <tr class="hl"><td>Model A: TF-IDF + logistic regression</td><td>Word and two-word features weighted by TF-IDF; multinomial logistic regression with balanced class weights</td><td>Fast, interpretable (you can read the words it relies on), well-calibrated probabilities</td><td>Treats words as symbols: no notion that "pupils" ≈ "students" unless both are seen in training</td></tr>
+    <tr><td>Model B: TF-IDF + Naive Bayes</td><td>Same features; Complement Naive Bayes</td><td>Even faster and simpler; strong on short texts</td><td>Assumes words are independent, so its probabilities are less reliable</td></tr>
+  </tbody>
+</table>
+<p><b>Why these two models.</b> Both are standard, strong text classifiers that run on a laptop in seconds and can be inspected.
+  Logistic regression learns how much each word matters, given the others. Naive Bayes counts words per class and treats them as independent.
+  So the comparison asks whether the extra modelling is worth anything. I chose Model A as the main model before seeing test results,
+  because its probabilities are what the review workflow depends on.</p>
+<p><b>Tuning.</b> Settings were chosen with 5-fold cross-validation on 2019–2023 only. The folds are grouped by donor and project title,
+  so the same project never sits on both sides of a fold. Adding character n-grams to Model A did not help, so I kept the simpler word-only version.</p>
+<details><summary>Cross-validation results (2019–2023)</summary><table id="cv-table"></table></details>
+<p style="font-size:.86rem;color:var(--text-secondary)" class="sans">I first planned a multilingual sentence-embedding model as Model B. It could not be downloaded from inside the
+  restricted environment I built this in, so I used Naive Bayes, which needs no download. The code for the embedding model is still in the repository
+  (<code>python src/train.py --model embed</code>).</p>
+
+<h2 id="evaluation">5. How I evaluated it</h2>
+<ul>
+  <li><b>Held-out data:</b> all numbers below come from the 2024 test set, which was never used for training or for choosing settings. I evaluated it once, at the end.</li>
+  <li><b>Main metric: macro-F1.</b> This is the F1 score computed for each of the four sectors and then averaged, so a small sector counts as much as a large one.
+    Accuracy alone would reward a model that mostly guesses the common sectors.</li>
+  <li><b>Also reported:</b> accuracy, F1 for each sector, the confusion matrix, results on new projects and by language, and 95% bootstrap confidence intervals
+    (1,000 resamples of the test set). For the review workflow: how accurate the model is on the projects it is confident about.</li>
+</ul>
+
+<h2 id="results">6. Results</h2>
+<h3>The models beat keyword rules by about 16 points of macro-F1</h3>
+<figure>
+  <div class="legend"><span style="--c:var(--series-1)">All 2024 test texts</span><span style="--c:var(--series-2)">New projects only</span></div>
+  <div class="chart" id="chart-f1"></div>
+  <figcaption>Macro-F1 on the held-out 2024 data, by method. Higher is better; 1.0 would be perfect agreement with donors' codes.</figcaption>
+  <details><summary>Show as table, with confidence intervals and per-sector F1</summary><table id="f1-table"></table></details>
+</figure>
+<div class="callout">
+  <p><b>AI vs. non-AI.</b> Model A improves macro-F1 over keyword rules by <span data-k="gain">–</span> (95% CI <span data-k="gain_ci">–</span>).
+    The gap is largest for descriptions that are not in English (<span data-k="f1_a_ne">–</span> vs. <span data-k="f1_rules_ne">–</span>),
+    where the rules miss most of the vocabulary.</p>
+  <p><b>Model A vs. Model B.</b> They are tied overall (difference <span data-k="ab_diff">–</span>, 95% CI <span data-k="ab_ci">–</span>).
+    Naive Bayes does a little better on new English projects. Logistic regression does better on non-English text and has better-calibrated confidence
+    (average gap between confidence and accuracy <span data-k="cal_a">–</span> vs. <span data-k="cal_b">–</span>), so it stays the main model.</p>
+  <p><b>From cross-validation to the test year.</b> Model A scored <span data-k="cv_a">–</span> in cross-validation but <span data-k="f1_a">–</span> on 2024, and <span data-k="f1_a_new">–</span> on new projects.
+    Wording changes from year to year and new projects are harder, so the 2024 numbers are the realistic ones.</p>
+</div>
+
+<h3>Most mistakes are between "level unspecified" and the specific levels</h3>
+<figure>
+  <div class="chart" id="chart-cm"></div>
+  <figcaption>Model A confusion matrix on 2024. Each row is the donor's code; each cell shows the share of that row the model put in each column.
+    The diagonal is correct. Hover for counts.</figcaption>
+</figure>
+<p>Post-secondary is the easiest sector: words like "university" and "scholarship" are clear signals. The weak spot is <i>level unspecified</i>.
+  It is partly a "none of the above" category, and donors use it inconsistently, for example for primary school projects that never say "primary".
+  Many projects the donor coded as level unspecified are predicted as Basic, and the reverse also happens.</p>
+
+<h3>Confidence can decide which predictions to trust</h3>
+<figure>
+  <div class="chart" id="chart-cov"></div>
+  <figcaption>Model A on 2024: if only predictions above a confidence threshold are labeled automatically (the rest go to a person),
+    how many projects are labeled automatically, and how accurate those labels are. Hover to see each threshold.</figcaption>
+</figure>
+<p>At the default threshold of 0.6, the tool labels <span data-k="cov_share">–</span> of projects automatically at <span data-k="cov_acc">–</span> accuracy,
+  and sends the rest to a person. An analyst who needs higher accuracy can raise the threshold and review more by hand.
+  The keyword rules cannot offer this trade-off.</p>
+
+<h2 id="failures">7. Where it still fails</h2>
+<p>The model's most confident "errors" on 2024 are revealing. In several of them, the description suggests the donor's code is the questionable one:</p>
+<table id="err-table" class="quote"></table>
+<p>From reading a sample of errors, they fall into three groups:</p>
+<ol>
+  <li><b>The donor's code looks wrong.</b> A project titled "Strengthening primary education…" or a master's scholarship coded as level unspecified.
+    Here the "error" is the useful output: these are the projects worth flagging for review.</li>
+  <li><b>The text never says the level.</b> Volunteer support costs, consultant contracts and general NGO grants. No method could recover the level from such text.</li>
+  <li><b>Real model mistakes.</b> For example, "higher secondary colleges" is pulled toward post-secondary by the word "higher".</li>
+</ol>
+<h3>One donor changed its coding, and the model followed the old rule</h3>
+<p>The largest single source of errors is one donor's boilerplate. The U.S. reports Peace Corps volunteer costs under education.
+  It coded them as <i>Basic</i> in <span data-k="pc_basic_years">–</span>, then switched to <i>Level unspecified</i> from <span data-k="pc_switch">–</span>.
+  The 2024 test set has <span data-k="pc_n">–</span> of these near-identical descriptions. The model, partly trained on the old convention, labels most of them Basic.
+  That accounts for <span data-k="pc_err">–</span> of all Model A errors on 2024. Without them, macro-F1 is <span data-k="pc_a">–</span> for Model A,
+  <span data-k="pc_b">–</span> for Model B and <span data-k="pc_r">–</span> for the keyword rules. I found this when analysing errors after the test run,
+  so the models were not changed because of it. It shows that a classifier trained on past coding inherits past conventions, which is a reason to retrain every year.</p>
+<div id="review-block"></div>
+<h3>What the model relies on</h3>
+<p>The words with the largest weights for each sector make sense. They also show a risk: the model learns some donor-specific shortcuts
+  (agency names such as <i>usaid</i>, or <i>aefe</i>, the French agency for schools abroad, and internal budget codes).
+  These help on the data it was trained on, but would not carry over to donors it has not seen.</p>
+<table id="words-table" class="words"></table>
+
+<h2 id="errors">8. How the code handles errors and unexpected inputs</h2>
+<ul>
+  <li><b>Empty, missing or non-text input</b> (blank strings, <code>None</code>, NaN, numbers) returns <span class="pill">insufficient_text</span> and no label, instead of a guess.
+    Inputs with fewer than three words are treated the same way.</li>
+  <li><b>Low confidence</b> returns the best guess marked <span class="pill">needs_review</span>, using an adjustable threshold.</li>
+  <li><b>Very long text</b> is truncated to 5,000 characters, with a warning.</li>
+  <li><b>Languages rarely seen in training</b> (anything but English, French or Spanish) still get a prediction, with a warning.</li>
+  <li><b>Bad files or settings</b> give clear messages: missing CSV, missing column, threshold outside 0–1, or no trained model.</li>
+  <li><b>Data pipeline:</b> rows with unexpected sector codes are logged and skipped. A year that fails to download doesn't stop the others,
+    and years already downloaded are reused.</li>
+  <li>These behaviours are covered by automated tests (<code>pytest</code>, 23 tests).</li>
+</ul>
+<p>Example runs of <code>src/predict.py</code>:</p>
+<pre>$ python src/predict.py "Scholarships for master's students at French universities"
+ label     label_name  confidence  status  language
+   114 Post-secondary       1.000      ok        en
+
+$ python src/predict.py "Appui à la formation professionnelle des jeunes au Sénégal"
+ label  label_name  confidence  status  language
+   113   Secondary       0.988      ok        fr
+
+$ python src/predict.py "Construction of primary schools in rural Niger"
+ label         label_name  confidence        status  language
+   111  Level unspecified       0.591  needs_review        en
+
+$ python src/predict.py ""
+ label  label_name  confidence             status  warnings
+  None        None        None  insufficient_text  needs at least 3 words</pre>
+<p>The third example shows why the review flag matters. Donors often code school <i>construction</i> as "education facilities", which falls under
+  level unspecified, so the model hesitates between that and Basic. It says so instead of guessing confidently.</p>
+
+<h2 id="limits">9. Limitations</h2>
+<ul>
+  <li><b>Noisy labels.</b> The "ground truth" is donors' own coding, which is sometimes wrong. A score of <span data-k="f1_a">–</span> therefore partly measures agreement with inconsistent coders.
+    Some of the model's "errors" are corrections.</li>
+  <li><b>Fuzzy categories.</b> "Level unspecified" is partly a fallback category, which caps how well any method can do.</li>
+  <li><b>Only education projects.</b> The model assumes the project is about education. Given a health project, it will still pick an education level, though usually with low confidence.</li>
+  <li><b>Donor shortcuts and drift.</b> Part of what the model learns is donor vocabulary and past coding habits (see the Peace Corps example). Performance drops on projects it has not seen (<span data-k="f1_a_new">–</span>),
+    and would likely drop further for donors outside the CRS. It should be retrained as new years are published.</li>
+  <li><b>Coarse labels.</b> Four sectors hide useful detail (for example, early childhood vs. primary, or vocational vs. academic secondary).</li>
+</ul>
+
+<h2 id="reproduce">10. Reproduce the results</h2>
+<p>Everything on this page is generated by the code in the <a id="repo-link-2" href="#">GitHub repository</a>.
+  The numbers are read from <code>docs/results.js</code>, which <code>src/evaluate.py</code> writes.</p>
+<pre>pip install -r requirements.txt
+python src/download_data.py --years 2019 2020 2021 2022 2023 2024
+python src/prepare.py
+python src/train.py --model baselines
+python src/train.py --model tfidf
+python src/train.py --model nb
+python src/evaluate.py
+pytest -q</pre>
+
+<footer>
+  Data: OECD Creditor Reporting System (CRS), project-level flows, 2019–2024. Built with Python, scikit-learn and pandas, with help from an AI coding agent (see reflection report).
+</footer>
+</main>
+
+<div class="tip" id="tip"></div>
+<script src="results.js"></script>
+<script>
+(function () {
+  // GitHub repository URL - edit this one line after creating the repo.
+  const REPO_URL = "https://github.com/julietai-jpg/edu-aid-classifier-";
+  document.getElementById("repo-link").href = REPO_URL;
+  document.getElementById("repo-link-2").href = REPO_URL;
+
+  const R = window.RESULTS;
+  if (!R) { document.querySelector("main").insertAdjacentHTML("afterbegin", "<p><b>results.js did not load.</b></p>"); return; }
+  const S = R.data_summary;
+  const fmt = (x, d = 3) => Number(x).toFixed(d);
+  const pct = x => Math.round(x * 100) + "%";
+  const fmtInt = x => Number(x).toLocaleString("en-US");
+  const M = (subset, model) => R.metrics.find(r => r.subset === subset && r.model === model);
+  const ALL = "All 2024 test texts", NEW = "New projects only";
+  const models = ["majority", "keyword_rules", "tfidf_lr", "tfidf_nb", "embed_lr"].filter(m => M(ALL, m));
+  const cov06 = R.coverage.tfidf_lr.find(r => Math.abs(r.threshold - 0.6) < 1e-6);
+  const neg = v => (v < 0 ? "−" : "") + fmt(Math.abs(v));
+  const ci = a => `${neg(a[0])} to ${neg(a[1])}`;
+  const signed = x => Math.abs(x) < 0.0005 ? fmt(0) : (x > 0 ? "+" : "−") + fmt(Math.abs(x));
+  const cvA = R.cv.filter(r => r.model === "tfidf_lr").reduce((a, b) => (b.cv_macro_f1_mean > a.cv_macro_f1_mean ? b : a));
+
+  const K = {
+    f1_a: fmt(M(ALL, "tfidf_lr").macro_f1), f1_rules: fmt(M(ALL, "keyword_rules").macro_f1),
+    f1_a_new: fmt(M(NEW, "tfidf_lr").macro_f1),
+    f1_a_ne: fmt(M("Not English", "tfidf_lr").macro_f1), f1_rules_ne: fmt(M("Not English", "keyword_rules").macro_f1),
+    gain: signed(R.bootstrap.tfidf_lr.diff_vs_rules), gain_ci: ci(R.bootstrap.tfidf_lr.diff_vs_rules_ci),
+    ab_diff: R.bootstrap.tfidf_nb ? signed(R.bootstrap.tfidf_nb.diff_vs_model_a) : "–",
+    ab_ci: R.bootstrap.tfidf_nb ? ci(R.bootstrap.tfidf_nb.diff_vs_model_a_ci) : "–",
+    cal_a: fmt(R.calibration.tfidf_lr), cal_b: R.calibration.tfidf_nb != null ? fmt(R.calibration.tfidf_nb) : "–",
+    cov_share: pct(cov06.share_auto_labelled), cov_acc: pct(cov06.accuracy_of_auto_labelled),
+    train_n: fmtInt(S.train_unique_texts), n_raw: fmtInt(S.raw_rows), ties: fmtInt(S.texts_dropped_for_label_ties),
+    years: `${S.years[0]}–${S.years[S.years.length - 1]}`, cv_a: fmt(cvA.cv_macro_f1_mean),
+  };
+  if (R.peace_corps) {
+    const P = R.peace_corps, yrs = Object.keys(P.codes_by_year).map(Number).sort();
+    const basicYrs = yrs.filter(y => (P.codes_by_year[y]["Basic"] || 0) > (P.codes_by_year[y]["Level unspecified"] || 0));
+    const switchYr = yrs.find(y => y > Math.max(...basicYrs) && (P.codes_by_year[y]["Level unspecified"] || 0) > 0);
+    Object.assign(K, { pc_basic_years: `${basicYrs[0]}–${basicYrs[basicYrs.length - 1]}`, pc_switch: switchYr,
+      pc_n: fmtInt(P.test_texts), pc_err: pct(P.share_of_model_a_errors),
+      pc_a: fmt(P.macro_f1_without.tfidf_lr), pc_b: fmt(P.macro_f1_without.tfidf_nb), pc_r: fmt(P.macro_f1_without.keyword_rules) });
+  }
+  document.querySelectorAll("[data-k]").forEach(el => { if (K[el.dataset.k] != null) el.textContent = K[el.dataset.k]; });
+
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const name = m => R.display[m] || m;
+
+  // ---- data table
+  const lang = obj => Object.entries(obj).slice(0, 3).map(([k, v]) => `${k} ${pct(v)}`).join(", ");
+  const L = R.labels;
+  document.getElementById("data-table").innerHTML = `
+    <thead><tr><th></th><th class="n">Training (2019–2023)</th><th class="n">Test (2024)</th></tr></thead><tbody>
+    <tr><td>Unique descriptions</td><td class="n">${fmtInt(S.train_unique_texts)}</td><td class="n">${fmtInt(S.test_unique_texts)}</td></tr>
+    <tr><td>…of which new projects</td><td class="n">–</td><td class="n">${fmtInt(S.test_new_project_texts)}</td></tr>
+    ${L.map(l => `<tr><td>&nbsp;&nbsp;${l}</td><td class="n">${fmtInt(S.train_label_counts[l])}</td><td class="n">${fmtInt(S.test_label_counts[l])}</td></tr>`).join("")}
+    <tr><td>Top languages</td><td class="n">${lang(S.train_language_share)}</td><td class="n">${lang(S.test_language_share)}</td></tr></tbody>`;
+
+  // ---- CV table
+  document.getElementById("cv-table").innerHTML = `<thead><tr><th>Method</th><th>Setting</th><th class="n">CV macro-F1 (mean ± sd)</th></tr></thead><tbody>` +
+    R.cv.map(r => `<tr><td>${esc(name(r.model))}</td><td>${esc(r.setting)}</td><td class="n">${fmt(r.cv_macro_f1_mean)} ± ${fmt(r.cv_macro_f1_sd)}</td></tr>`).join("") + "</tbody>";
+
+  // ---- F1 table
+  document.getElementById("f1-table").innerHTML = `<thead><tr><th>Method</th><th class="n">Macro-F1 (95% CI)</th><th class="n">New projects</th><th class="n">Accuracy</th>${L.map(l => `<th class="n">F1 ${l}</th>`).join("")}</tr></thead><tbody>` +
+    models.map(m => { const a = M(ALL, m), b = R.bootstrap[m];
+      return `<tr class="${m === "tfidf_lr" ? "hl" : ""}"><td>${esc(name(m))}</td><td class="n">${fmt(a.macro_f1)} (${ci(b.macro_f1_ci)})</td><td class="n">${fmt(M(NEW, m).macro_f1)}</td><td class="n">${fmt(a.accuracy)}</td>${L.map(l => `<td class="n">${fmt(a["f1_" + l])}</td>`).join("")}</tr>`; }).join("") + "</tbody>";
+
+  // ---- errors table
+  document.getElementById("err-table").innerHTML = `<thead><tr><th>Description (2024)</th><th>Donor's code</th><th>Model</th><th class="n">Confidence</th></tr></thead><tbody>` +
+    R.confident_errors.map(e => `<tr><td>${esc(e.text)}</td><td>${e.donor_label}</td><td>${e.model_label}</td><td class="n">${fmt(e.confidence, 2)}</td></tr>`).join("") + "</tbody>";
+
+  // ---- words table
+  document.getElementById("words-table").innerHTML = `<thead><tr><th>Sector</th><th>Strongest words (Model A)</th></tr></thead><tbody>` +
+    L.map(l => `<tr><td>${l}</td><td>${R.top_words[l].map(esc).join(", ")}</td></tr>`).join("") + "</tbody>";
+
+  // ---- manual review (filled in by src/summarize_review.py)
+  if (R.review) {
+    const v = R.review;
+    document.getElementById("review-block").innerHTML = `<div class="callout"><p><b>Manual check of ${v.n} random errors.</b>
+      I labeled ${v.n} randomly sampled Model A errors by hand, without looking at the AI agent's own labels for the same rows, and our labels agreed.
+      In ${v.counts.label_right || 0}, the donor's code was right and the model was wrong. In ${v.counts.model_right || 0}, the model was right and the donor's code looks wrong.
+      ${v.counts.ambiguous || 0} were ambiguous: the text doesn't settle the level, and several aren't education projects at all.</p>
+      <p>So about half of the "errors" are real model mistakes, and roughly one in five is a donor coding error that the model caught.
+      Measured against donors' codes, macro-F1 somewhat understates how well the model reads the text.</p></div>`;
+  }
+
+  // wrap tables so wide ones scroll sideways on phones instead of widening the page
+  document.querySelectorAll("main table").forEach(t => {
+    const w = document.createElement("div"); w.className = "scroll";
+    t.parentNode.insertBefore(w, t); w.appendChild(t);
+  });
+
+  // ---------- charts ----------
+  const tip = document.getElementById("tip");
+  const NS = "http://www.w3.org/2000/svg";
+  const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+  function showTip(evt, html, host) {
+    tip.innerHTML = html; tip.style.opacity = 1;
+    const b = host.getBoundingClientRect(), x = evt.clientX - b.left, y = evt.clientY - b.top;
+    host.appendChild(tip);
+    const w = tip.offsetWidth;
+    tip.style.left = Math.min(Math.max(x + 12, 0), b.width - w) + "px";
+    tip.style.top = (y - tip.offsetHeight - 10) + "px";
+  }
+  const hideTip = () => { tip.style.opacity = 0; };
+
+  // Ink that stays readable on a given fill: white on dark fills, near-black on light ones
+  function inkFor(cssVar) {
+    const probe = document.createElement("span"); probe.style.color = `var(${cssVar})`; document.body.appendChild(probe);
+    const [r, g, b] = getComputedStyle(probe).color.match(/\d+/g).map(Number); probe.remove();
+    const lum = [r, g, b].map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * lum[0] + 0.7152 * lum[1] + 0.0722 * lum[2] > 0.3 ? "#191919" : "#ffffff";
+  }
+
+  // Chart 1: grouped horizontal bars (labels move above the bars on narrow screens)
+  function drawF1(host) {
+    const W = Math.max(host.clientWidth, 300), narrow = W < 560;
+    const left = narrow ? 4 : 238, right = 52, top = 6, labelH = narrow ? 18 : 0, rowH = 46 + labelH;
+    const H = top + models.length * rowH + 26;
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Macro-F1 by method" }, host);
+    const x = v => left + v * (W - left - right);
+    [0, 0.25, 0.5, 0.75, 1].forEach(t => {
+      el("line", { x1: x(t), x2: x(t), y1: top, y2: H - 22, stroke: "var(--grid)" }, svg);
+      el("text", { x: x(t), y: H - 6, "text-anchor": t === 0 && narrow ? "start" : "middle" }, svg).textContent = t.toFixed(2);
+    });
+    models.forEach((m, i) => {
+      const y0 = top + i * rowH + 6 + labelH;
+      if (narrow) el("text", { x: left, y: y0 - 6, class: "lbl" }, svg).textContent = name(m);
+      else el("text", { x: left - 12, y: y0 + 19, "text-anchor": "end", class: "lbl" }, svg).textContent = name(m);
+      [[ALL, "var(--series-1)"], [NEW, "var(--series-2)"]].forEach(([sub, c], j) => {
+        const v = M(sub, m).macro_f1, y = y0 + j * 17, bw = Math.max(x(v) - left, 5);
+        el("path", { d: `M${left},${y} h${bw - 4} a4,4 0 0 1 4,4 v7 a4,4 0 0 1 -4,4 h${-(bw - 4)} z`, fill: c }, svg);
+        el("text", { x: x(v) + 6, y: y + 11.5, class: "lbl", style: "font-size:11.5px" }, svg).textContent = fmt(v);
+        const hit = el("rect", { x: left, y: y - 1, width: W - left - right, height: 17, fill: "transparent" }, svg);
+        hit.addEventListener("mousemove", e => showTip(e, `<b>${esc(name(m))}</b><br>${sub}: macro-F1 ${fmt(v)}<br>accuracy ${fmt(M(sub, m).accuracy)} · n = ${fmtInt(M(sub, m).n)}`, host));
+        hit.addEventListener("mouseleave", hideTip);
+      });
+    });
+  }
+
+  // Chart 2: confusion matrix heatmap (row-normalised)
+  function drawCM(host) {
+    const cm = R.confusion.tfidf_lr, n = L.length;
+    const avail = Math.max(host.clientWidth, 300), narrow = avail < 560;
+    const left = narrow ? 92 : 150, top = narrow ? 56 : 44;
+    const cell = Math.min(92, Math.floor((avail - left - 6) / n));
+    const W = left + n * cell + 6, H = top + n * cell + 6, fs = narrow ? 10.5 : 12;
+    const short = { "Level unspecified": "Unspecified", "Post-secondary": "Post-sec." };
+    const lab = l => (narrow && short[l]) || l;
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Confusion matrix", style: `max-width:${W}px` }, host);
+    const seq = ["--seq-0", "--seq-1", "--seq-2", "--seq-3", "--seq-4", "--seq-5", "--seq-6", "--seq-7"];
+    const inks = seq.map(inkFor);
+    el("text", { x: left + n * cell / 2, y: 12, "text-anchor": "middle", style: "font-weight:600" }, svg).textContent = "Model's prediction →";
+    el("text", { x: 2, y: narrow ? 30 : top - 10, style: "font-weight:600" }, svg).textContent = "Donor's code ↓";
+    L.forEach((l, j) => { el("text", { x: left + j * cell + cell / 2, y: top - 10, "text-anchor": "middle", style: `font-size:${fs}px` }, svg).textContent = lab(l); });
+    L.forEach((l, i) => {
+      el("text", { x: left - 8, y: top + i * cell + cell / 2 + 4, "text-anchor": "end", style: `font-size:${fs}px` }, svg).textContent = lab(l);
+      const rowSum = cm[i].reduce((a, b) => a + b, 0);
+      cm[i].forEach((v, j) => {
+        const share = v / rowSum, k = Math.min(seq.length - 1, Math.floor(share * seq.length * 1.15));
+        el("rect", { x: left + j * cell + 1, y: top + i * cell + 1, width: cell - 2, height: cell - 2, rx: 4, fill: `var(${seq[k]})` }, svg);
+        el("text", { x: left + j * cell + cell / 2, y: top + i * cell + cell / 2 + 5, "text-anchor": "middle",
+                     style: `font-size:${narrow ? 12.5 : 14}px;font-weight:${i === j ? 650 : 400};fill:${inks[k]}` }, svg).textContent = pct(share);
+        const hit = el("rect", { x: left + j * cell, y: top + i * cell, width: cell, height: cell, fill: "transparent" }, svg);
+        hit.addEventListener("mousemove", e => showTip(e, `Donor code: <b>${l}</b><br>Model: <b>${L[j]}</b><br>${fmtInt(v)} of ${fmtInt(rowSum)} (${pct(share)})`, host));
+        hit.addEventListener("mouseleave", hideTip);
+      });
+    });
+  }
+
+  // Chart 3: coverage vs accuracy line with crosshair
+  function drawCov(host) {
+    const pts = R.coverage.tfidf_lr.filter(p => p.accuracy_of_auto_labelled != null);
+    const W = Math.max(host.clientWidth, 300), H = W < 560 ? 250 : 300, l = 52, r = 20, t = 14, b = 44;
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Share auto-labelled vs accuracy" }, host);
+    const x = v => l + v * (W - l - r), y = v => t + (1 - (v - 0.6) / 0.4) * (H - t - b);
+    [0, 0.25, 0.5, 0.75, 1].forEach(v => { el("line", { x1: x(v), x2: x(v), y1: t, y2: H - b, stroke: "var(--grid)" }, svg);
+      el("text", { x: x(v), y: H - b + 18, "text-anchor": "middle" }, svg).textContent = pct(v); });
+    [0.6, 0.7, 0.8, 0.9, 1].forEach(v => { el("line", { x1: l, x2: W - r, y1: y(v), y2: y(v), stroke: "var(--grid)" }, svg);
+      el("text", { x: l - 8, y: y(v) + 4, "text-anchor": "end" }, svg).textContent = pct(v); });
+    el("text", { x: l + (W - l - r) / 2, y: H - 6, "text-anchor": "middle" }, svg).textContent = "Share of projects labeled automatically";
+    el("text", { x: 12, y: t + (H - t - b) / 2, "text-anchor": "middle", transform: `rotate(-90 12 ${t + (H - t - b) / 2})` }, svg).textContent = "Accuracy of those labels";
+    el("path", { d: pts.map((p, i) => `${i ? "L" : "M"}${x(p.share_auto_labelled)},${y(p.accuracy_of_auto_labelled)}`).join(""),
+                 fill: "none", stroke: "var(--series-1)", "stroke-width": 2, "stroke-linejoin": "round" }, svg);
+    el("circle", { cx: x(cov06.share_auto_labelled), cy: y(cov06.accuracy_of_auto_labelled), r: 5, fill: "var(--series-1)", stroke: "var(--surface-1)", "stroke-width": 2 }, svg);
+    el("text", { x: x(cov06.share_auto_labelled) + 10, y: y(cov06.accuracy_of_auto_labelled) - 10, class: "lbl" }, svg).textContent = "threshold 0.6";
+    const cross = el("line", { y1: t, y2: H - b, stroke: "var(--text-secondary)", "stroke-dasharray": "3 3", opacity: 0 }, svg);
+    const dot = el("circle", { r: 4.5, fill: "var(--series-1)", stroke: "var(--surface-1)", "stroke-width": 2, opacity: 0 }, svg);
+    const hit = el("rect", { x: l, y: t, width: W - l - r, height: H - t - b, fill: "transparent" }, svg);
+    hit.addEventListener("mousemove", e => {
+      const box = svg.getBoundingClientRect(), sx = (e.clientX - box.left) * W / box.width;
+      const p = pts.reduce((a, q) => Math.abs(x(q.share_auto_labelled) - sx) < Math.abs(x(a.share_auto_labelled) - sx) ? q : a);
+      cross.setAttribute("x1", x(p.share_auto_labelled)); cross.setAttribute("x2", x(p.share_auto_labelled)); cross.setAttribute("opacity", 1);
+      dot.setAttribute("cx", x(p.share_auto_labelled)); dot.setAttribute("cy", y(p.accuracy_of_auto_labelled)); dot.setAttribute("opacity", 1);
+      showTip(e, `Confidence ≥ <b>${p.threshold.toFixed(2)}</b><br>${pct(p.share_auto_labelled)} labeled automatically<br>${pct(p.accuracy_of_auto_labelled)} accurate`, host);
+    });
+    hit.addEventListener("mouseleave", () => { hideTip(); cross.setAttribute("opacity", 0); dot.setAttribute("opacity", 0); });
+  }
+
+  const charts = [["chart-f1", drawF1], ["chart-cm", drawCM], ["chart-cov", drawCov]];
+  function drawAll() {
+    document.body.appendChild(tip);
+    charts.forEach(([id, fn]) => { const h = document.getElementById(id); h.innerHTML = ""; fn(h); });
+  }
+  drawAll();
+  let lastW = window.innerWidth, timer;
+  window.addEventListener("resize", () => { if (window.innerWidth === lastW) return; lastW = window.innerWidth; clearTimeout(timer); timer = setTimeout(drawAll, 150); });
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", drawAll);
+})();
+</script>
+</body>
+</html>

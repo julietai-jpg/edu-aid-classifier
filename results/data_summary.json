@@ -1,0 +1,45 @@
+{
+  "raw_rows": 210725,
+  "years": [
+    2019,
+    2020,
+    2021,
+    2022,
+    2023,
+    2024
+  ],
+  "train_unique_texts": 52629,
+  "test_unique_texts_before_overlap_removal": 17283,
+  "test_unique_texts": 11199,
+  "test_new_project_texts": 7777,
+  "texts_dropped_for_label_ties": 2831,
+  "train_texts_with_conflicting_labels": 1852,
+  "train_label_counts": {
+    "Level unspecified": 15526,
+    "Post-secondary": 15295,
+    "Basic": 12508,
+    "Secondary": 9300
+  },
+  "test_label_counts": {
+    "Post-secondary": 3516,
+    "Level unspecified": 3360,
+    "Basic": 2311,
+    "Secondary": 2012
+  },
+  "train_language_share": {
+    "en": 0.691,
+    "fr": 0.19,
+    "es": 0.076,
+    "de": 0.017,
+    "pl": 0.007,
+    "pt": 0.005
+  },
+  "test_language_share": {
+    "en": 0.676,
+    "fr": 0.208,
+    "es": 0.074,
+    "de": 0.017,
+    "pl": 0.007,
+    "ca": 0.004
+  }
+}

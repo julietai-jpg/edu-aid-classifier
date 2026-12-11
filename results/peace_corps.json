@@ -1,0 +1,33 @@
+{
+  "codes_by_year": {
+    "2019": {
+      "Basic": 482,
+      "Post-secondary": 1
+    },
+    "2020": {
+      "Basic": 353
+    },
+    "2021": {
+      "Basic": 308
+    },
+    "2022": {
+      "Level unspecified": 495
+    },
+    "2023": {
+      "Level unspecified": 999,
+      "Basic": 1
+    },
+    "2024": {
+      "Level unspecified": 661,
+      "Basic": 1
+    }
+  },
+  "test_texts": 365,
+  "model_a_errors": 344,
+  "share_of_model_a_errors": 0.10216810216810217,
+  "macro_f1_without": {
+    "keyword_rules": 0.5189730328735878,
+    "tfidf_lr": 0.7102935223462532,
+    "tfidf_nb": 0.6804479235403269
+  }
+}

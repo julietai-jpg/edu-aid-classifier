@@ -1,0 +1,7 @@
+model,setting,C,use_char,cv_macro_f1_mean,cv_macro_f1_sd
+tfidf_lr,"C=1.0, char_ngrams=False",1.0,False,0.7431823253014737,0.009000523962433971
+tfidf_lr,"C=4.0, char_ngrams=False",4.0,False,0.7461513290277364,0.009633943256063615
+tfidf_lr,"C=16.0, char_ngrams=False",16.0,False,0.7427293007200861,0.010331368894214911
+tfidf_lr,"C=1.0, char_ngrams=True",1.0,True,0.7438108472903601,0.009128690574351665
+tfidf_lr,"C=4.0, char_ngrams=True",4.0,True,0.7461238892611733,0.00914854015312066
+tfidf_lr,"C=16.0, char_ngrams=True",16.0,True,0.7429999479926125,0.009141399235567255
