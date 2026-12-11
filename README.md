@@ -3,7 +3,7 @@
 Classifying OECD aid project descriptions into four education levels with machine learning,
 compared with a keyword-rule (non-AI) baseline.
 
-**Webpage:** https://julietai-jpg.github.io/edu-aid-classifier-/ &nbsp;·&nbsp; MIT 15.561 HW 4, Julie (Zhuoyan) Tai
+**Webpage:** https://julietai-jpg.github.io/edu-aid-classifier/ &nbsp;·&nbsp; MIT 15.561 HW 4, Julie (Zhuoyan) Tai
 
 | Method (2024 held-out test set) | Macro-F1 | Macro-F1, new projects |
 |---|---|---|
