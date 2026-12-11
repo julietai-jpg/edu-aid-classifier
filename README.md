@@ -101,12 +101,3 @@ tests/test_pipeline.py 23 tests (cleaning, rules, input handling)
 data/  models/  results/
 docs/index.html        the webpage (served by GitHub Pages)
 ```
-
-## Publish the webpage (GitHub Pages)
-
-1. Push this repository to a **public** GitHub repo.
-2. In `docs/index.html`, set `REPO_URL` (one line near the bottom) to the repo's address, and update the webpage link at the top of this README.
-3. On GitHub, go to Settings → Pages → Build and deployment: "Deploy from a branch", branch `main`, folder `/docs`.
-4. After a minute the page is live at `https://<username>.github.io/<repo>/`. Check it in a private/incognito window.
-
-No API keys are used anywhere in this project.
